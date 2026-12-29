@@ -1,0 +1,4 @@
+interface:
+  display_name: "巨构工作室"
+  short_description: "用指定风格、自由设计或随机组合，建造可以走进去的 Minecraft 巨构"
+  default_prompt: "用 $megastructure-studio 随机抽两个词，建一座巨构并交付可离线打开的 Studio 预览。"

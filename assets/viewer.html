@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+:root{--ink:#252823;--mute:#666963;--line:#c7cac1;--paper:#eeeee8;--accent:#bc4723;--mono:"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink)}
+body{font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;display:grid;grid-template-rows:auto minmax(300px,1fr) auto;min-height:460px}
+button,a,select{color:inherit;font:inherit;cursor:pointer;text-decoration:none;touch-action:manipulation}
+button,select{background:none;border:0;padding:.4rem .7rem;white-space:nowrap}
+button:hover,a:hover,select:hover{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed=true]{color:var(--paper);background:var(--ink)}
+header,footer{margin-inline:clamp(16px,3.25vw,84px);display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{padding:15px 0;border-bottom:1px solid var(--line)}
+footer{padding:14px 0 18px;border-top:1px solid var(--line)}
+.brand,.tools,#views,#modes,.row,#pages{display:flex;align-items:center;gap:6px}
+.brand{font:600 17px/1.24 system-ui;letter-spacing:-.5px}
+.brand svg{width:33px;margin-right:5px;flex:none}
+#link{font:14px var(--mono);margin-left:1.3vw}
+main{position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 53% 32%,#fbfbf6aa,transparent 72%)}
+canvas,#photo{position:absolute;width:100%;height:100%;display:block;inset:0}
+canvas{cursor:grab;touch-action:none;outline-offset:-3px}
+canvas:active{cursor:grabbing}
+#photo{object-fit:contain;background:#151717}
+#stamp{position:absolute;top:4%;left:3.25vw;pointer-events:none;max-width:64%;mix-blend-mode:multiply}
+h1{margin:0;font-weight:500;letter-spacing:-.04em;font-size:clamp(23px,3.1vw,56px);line-height:1.2;overflow-wrap:anywhere}
+h1.number{font:300 clamp(50px,7vw,112px)/1 Bahnschrift,Consolas,sans-serif;letter-spacing:-.055em;color:#b03d19}
+#index:empty{display:none}
+#index{font:13px var(--mono);color:var(--accent);margin-bottom:6px}
+#size,#cutValue,#n{font:13px/1.6 var(--mono);color:var(--mute)}
+#size{margin-top:8px}
+#tools{position:absolute;right:3.25vw;top:4%;display:grid;gap:2px}
+#tools button{background:rgb(238 238 232 / 84%);width:42px;height:42px;padding:0;font:21px var(--mono)}
+#tools button:hover{background:var(--ink);color:var(--paper)}
+#record{position:absolute;bottom:5%;left:3.25vw;font-weight:500;letter-spacing:.03em;pointer-events:none;max-width:74%;padding:3px 7px;background:rgb(238 238 232 / 82%)}
+#record:empty{display:none}
+#fault{position:absolute;inset:40% 10% auto;text-align:center}
+#pages{gap:0}
+#pages button{font-size:23px;min-width:40px}
+#pick{max-width:210px;overflow:hidden;text-overflow:ellipsis;font-weight:550}
+#views{flex-wrap:wrap;justify-content:center;gap:3px}
+#views button{font-size:14px;border-bottom:2px solid transparent}
+#views button[aria-pressed=true]{background:transparent;border-bottom-color:currentColor;color:var(--accent)}
+#section{gap:12px;flex:1;justify-content:center}
+#section input{min-width:60px;width:min(36vw,520px);accent-color:var(--accent)}
+#cutValue{min-width:6ch}
+#n{white-space:nowrap}
+@media(max-width:760px){
+ header,footer{gap:6px;flex-wrap:wrap;padding-block:8px}
+ .brand{font-size:14px}
+ .brand svg{width:25px}
+ .tools{gap:0}
+ #modes button{padding:6px 8px;font-size:14px}
+ #link{font-size:12px}
+ #views,#section{width:100%;order:3;flex-basis:100%;justify-content:flex-start;flex-wrap:nowrap;white-space:nowrap;overflow-x:auto}
+ #views button{font-size:13px}
+ #section input{flex:1}
+ #tools{right:12px}
+ #stamp,#record{left:16px}
+ #size,#index{font-size:12px}
+ #tools button{width:34px;height:36px}
+ #pick{max-width:146px}
+ #pages button{min-width:32px;padding:0 5px}
+}
+@media(max-width:510px){.brand span{display:none}.brand{margin-right:auto}#modes{gap:0}#n{font-size:11px}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 36 36" role="img" aria-label="Studio"><path fill="currentColor" d="M1 32V10L12 4v22l-4 2V11l-3 2v17zm14-2V8l9-5v22l-4 2V10l-1 .5v17.2z"/><path d="M27 28V6l8-4v22z" fill="#bc4723"/></svg><span>Megastructure Studio</span></div>
+<div class="tools"><div id="modes"><button id="orbit">模型</button><button id="sectionMode">剖面</button><button id="inside">内部</button><button id="photoMode">实景</button></div><a id="link" hidden>GitHub ↗</a></div>
+</header>
+<main>
+<canvas id="screen" aria-label="三维模型" tabindex="0"></canvas>
+<img id="photo" alt="" hidden>
+<div id="stamp"><div id="index"></div><h1 id="title"></h1><div id="size"></div></div>
+<div id="tools"><button aria-label="放大" id="plus">+</button><button aria-label="缩小" id="minus">−</button><button aria-label="复位" id="home">↺</button><button aria-label="全屏" id="full">⛶</button></div>
+<div id="record"></div>
+<div id="fault" role="status"></div>
+</main>
+<footer>
+<div id="pages"><button id="prev" aria-label="上一座">←</button><select id="pick" aria-label="选择作品"></select><button id="next" aria-label="下一座">→</button></div>
+<div id="views"></div>
+<div class="row" id="section" hidden><select id="axis" aria-label="剖面方向"><option value="1">横剖</option><option value="0">纵剖</option><option value="2">侧剖</option></select><input type="range" aria-label="剖切位置" id="cut"><output id="cutValue" for="cut"></output><button id="reverse" aria-label="反向剖切">⇄</button></div>
+<div id="n"></div>
+</footer>
+<script id="payload" type="application/json">/*DATA*/null</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const source=JSON.parse($("payload").textContent), models=source.models;
+const canvas=$("screen");
+const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,premultipliedAlpha:false});
+const rad=Math.PI/180, clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+const basis=(a,b)=>{
+ const s=Math.sin(a*rad),c=Math.cos(a*rad),k=Math.cos(b*rad),h=Math.sin(b*rad);
+ return [c,-s*h,s*k,0,k,h,-s,-c*h,c*k];
+};
+function compile(type,code){
+ const shader=gl.createShader(type);
+ gl.shaderSource(shader,code);gl.compileShader(shader);
+ if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+ return shader;
+}
+
+const vertex = `#version 300 es
+precision highp float;
+precision highp int;
+layout(location=0) in uvec3 loc;
+layout(location=1) in uvec3 tile;
+uniform vec3 origin, focus, target;
+uniform float unit, radius, aspect, halfHeight;
+uniform int pass;
+uniform bool inside;
+uniform mat3 camera, light;
+uniform vec4 palette[256];
+out vec3 p, normal, uvz;
+flat out vec4 paint;
+void main(){
+  int face=int(tile.z)>>8;
+  int axis=face/2, k=gl_VertexID;
+  paint=palette[int(tile.z)&255];
+  if ((paint.a==2.)!=(pass==2)){
+    gl_Position=vec4(2.,2.,2.,1.);
+    return;
+  }
+  p=vec3(0.);
+  p[axis]=float(loc.x);
+  p[(axis+1)%3]=float(loc.z)+float(tile.x)*float(k&1);
+  p[(axis+2)%3]=float(loc.y)+float(tile.y)*float(k>>1);
+  p=p/unit+origin;
+  normal=vec3(0.);
+  normal[axis]=float((face&1)*2-1);
+  vec3 sun=light*(p-focus)/vec3(radius,radius,-radius);
+  uvz=sun*.5+.5;
+  vec3 v=camera*(p-target);
+  vec2 xy=v.xy/vec2(aspect*halfHeight,halfHeight);
+  if(pass==0) gl_Position=vec4(sun,1.);
+  else if(inside) gl_Position=vec4(xy,-v.z*1.00001-.085,-v.z);
+  else gl_Position=vec4(xy,-v.z/(radius*6.),1.);
+}`;
+const fragment = `#version 300 es
+precision highp float;
+precision highp int;
+in vec3 p, normal, uvz;
+flat in vec4 paint;
+uniform int pass;
+uniform vec3 origin, target;
+uniform float height, radius;
+uniform bool inside;
+uniform vec4 slice;
+uniform mat3 light;
+uniform highp sampler2D depthMap;
+out vec4 result;
+float lightLevel(float cosine){
+  if(cosine<=0.) return 0.;
+  vec2 pixel=1./vec2(textureSize(depthMap,0));
+  float d=uvz.z-(.4+1.15*(1.-cosine))*pixel.x;
+  vec2 samplePos=uvz.xy/pixel-.5;
+  vec2 a=fract(samplePos);
+  vec2 tc=(floor(samplePos)+.5)*pixel;
+  vec4 s=step(vec4(d), vec4(texture(depthMap,tc).r,
+    texture(depthMap,tc+vec2(pixel.x,0)).r,
+    texture(depthMap,tc+vec2(0,pixel.y)).r,
+    texture(depthMap,tc+pixel).r));
+  return mix(mix(s.x,s.y,a.x),mix(s.z,s.w,a.x),a.y);
+}
+void main(){
+  if(dot(vec4(p,1.),slice)>0.)discard;
+  if(pass==0){result=vec4(0.);return;}
+  float up=normal.y;
+  float sun=max((light*normal).z,0.);
+  float ambient=clamp((p.y-origin.y)/height,0.,1.);
+  vec3 fill=vec3(.48,.523,.58)*(.8+.26*up+.18*ambient);
+  fill+=vec3(.066,.055,.036)*(.6+.5*normal.x-.2*normal.z);
+  vec3 direct=sun*lightLevel(sun)*vec3(.62,.569,.45);
+  vec3 col=paint.rgb*(fill+direct);
+  if(inside)col=paint.rgb*(fill*1.1+direct)+vec3(.022);
+  if(paint.a==1.)col=paint.rgb*1.18+vec3(.1,.065,.02);
+  if(paint.a==3.)col=mix(col,vec3(.32,.55,.60),.44);
+  if(inside){
+    float haze=smoothstep(10.,max(80.,radius*1.45),length(p-target));
+    col=mix(col,vec3(.82,.83,.79),haze*.56);
+  }
+  float alpha=1.;
+  if(paint.a==2.){col=mix(col,vec3(.67,.84,.87),.52);alpha=.32;}
+  result=vec4(col,alpha);
+}`;
+let program, depthMap, shadow, faceCount=0, buffer;
+let model, pageNumber=0, mode="orbit", view=0, version=0;
+let yaw,pitch,zoom,focus,target,radius,halfHeight,sign=1,needsLight=true;
+const u={}, mapSize=2048;
+function init(){
+ if(!gl)throw Error("请在支持 WebGL 2 的浏览器中打开。");
+ program=gl.createProgram();
+ gl.attachShader(program,compile(gl.VERTEX_SHADER,vertex));
+ gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);
+ for(const field of ["camera","light","origin","focus","target","unit","radius","halfHeight",
+      "height","aspect","inside","pass","slice","depthMap","palette"])
+   u[field]=gl.getUniformLocation(program,field);
+ buffer=gl.createBuffer();
+ gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+ for(let i=0;i<2;i++){
+   gl.enableVertexAttribArray(i);
+   gl.vertexAttribIPointer(i,3,gl.UNSIGNED_SHORT,12,i*6);
+   gl.vertexAttribDivisor(i,1);
+ }
+ gl.enable(gl.DEPTH_TEST);
+ gl.depthFunc(gl.LEQUAL);
+ depthMap=gl.createTexture();
+ gl.bindTexture(gl.TEXTURE_2D,depthMap);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,mapSize,mapSize,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+ for(const prop of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])
+   gl.texParameteri(gl.TEXTURE_2D,prop,gl.NEAREST);
+ for(const prop of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])
+   gl.texParameteri(gl.TEXTURE_2D,prop,gl.CLAMP_TO_EDGE);
+ shadow=gl.createFramebuffer();
+ gl.bindFramebuffer(gl.FRAMEBUFFER,shadow);
+ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depthMap,0);
+ gl.drawBuffers([gl.NONE]);
+ gl.readBuffer(gl.NONE);
+ if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error("无法创建阴影缓冲。");
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ gl.uniformMatrix3fv(u.light,false,basis(-37,51));
+ gl.uniform1i(u.depthMap,0);
+}
+function upload(words) {
+ if(!words.length || words.length%6) throw Error("模型数据不完整。");
+ faceCount=words.length/6;
+ const interleaved=new Uint16Array(words.length);
+ for(let t=0;t<6;t++)for(let i=0;i<faceCount;i++)interleaved[6*i+t]=words[t*faceCount+i];
+ gl.bufferData(gl.ARRAY_BUFFER,interleaved,gl.STATIC_DRAW);
+ const colors=new Float32Array(1024);
+ model.colors.forEach((hex,k)=>{
+   for(let ch=0;ch<4;ch++)colors[4*k+ch]=parseInt(hex.slice(2*ch,2*ch+2),16)/(ch===3?1:255);
+ });
+ gl.uniform4fv(u.palette,colors);
+ focus=model.origin.map((v,i)=>v+.5*model.shape[i]);
+ radius=.51*Math.hypot(...model.shape);
+ gl.uniform3fv(u.origin,model.origin);
+ gl.uniform3fv(u.focus,focus);
+ gl.uniform1f(u.radius,radius);
+ gl.uniform1f(u.height,model.shape[1]);
+ gl.uniform1f(u.unit,model.unit||1);
+ needsLight=true;
+}
+function pass(num){
+ gl.uniform1i(u.pass,num);
+ gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,faceCount);
+}
+function draw(){
+ if(!faceCount || mode==="photoMode")return;
+ const res=Math.min(2,window.devicePixelRatio,3330/Math.max(1,canvas.clientWidth));
+ const w=Math.max(1,Math.round(res*canvas.clientWidth)),h=Math.max(1,Math.round(res*canvas.clientHeight));
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w; canvas.height=h}
+ const B=basis(yaw,pitch);
+ const dotBound=i=>model.shape.reduce((sum,side,j)=>sum+Math.abs(B[j*3+i])*side,0);
+ const inside=mode==="inside";
+ halfHeight=inside?Math.tan(36*rad)/zoom:Math.max(dotBound(0)*h/w,dotBound(1))/(1.82*zoom);
+ gl.uniform1i(u.inside,+inside);
+ gl.uniform3fv(u.target,target);
+ gl.uniformMatrix3fv(u.camera,false,B);
+ gl.uniform1f(u.halfHeight,halfHeight);
+ gl.uniform1f(u.aspect,w/h);
+ const plane=[0,0,0,0];
+ if(mode==="sectionMode"){
+   plane[+$("axis").value]=sign;
+   plane[3]=-sign*(+$("cut").value+.001*sign);
+ }
+ gl.uniform4fv(u.slice,plane);
+ gl.disable(gl.BLEND);
+ if(needsLight){
+   gl.bindFramebuffer(gl.FRAMEBUFFER,shadow);
+   gl.bindTexture(gl.TEXTURE_2D,null);
+   gl.viewport(0,0,mapSize,mapSize);
+   gl.clear(gl.DEPTH_BUFFER_BIT);
+   pass(0);
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+   needsLight=false;
+ }
+ gl.viewport(0,0,w,h);
+ gl.bindTexture(gl.TEXTURE_2D,depthMap);
+ gl.clearColor(.855,.868,.846,inside?1:0);
+ gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ pass(1);
+ gl.enable(gl.BLEND);
+ gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+ pass(2);
+ canvas.dataset.ready=pageNumber+1;
+}
+let frame=0;
+function invalidate(light=false){
+ needsLight=needsLight||light;
+ if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw()});
+}
+
+function clipPosition(){
+ const axis=+$("axis").value;
+ $("cutValue").value="XYZ"[axis]+" "+$("cut").value;
+ invalidate(true);
+}
+function newPlane(){
+ const a=+$("axis").value,lo=model.origin[a],hi=lo+model.shape[a];
+ $("cut").min=lo;
+ $("cut").max=hi;
+ $("cut").value=Math.round((hi+lo)/2);
+ sign=1;
+ $("reverse").setAttribute("aria-pressed",false);
+ clipPosition();
+}
+function position(i){
+ view=i;
+ zoom=1;
+ if(mode==="photoMode"){
+   const [name,url]=model.photos[i];
+   $("photo").alt=name;
+   $("photo").src=url;
+ }else if(mode==="inside"){
+   const [,x,y,z,a,b]=model.views[i];
+   target=[x+.5,y+1.62,z+.5];
+   yaw=a;
+   pitch=b;
+ }else{
+   const [a,b,cy]=model.pose||[-38,22,focus[1]];
+   yaw=[a,0,90,0][i];
+   pitch=[b,0,0,89.999][i];
+   target=focus.slice();
+   if(!i)target[1]=cy;
+ }
+ [...$("views").children].forEach((button,j)=>button.setAttribute("aria-pressed",i===j));
+ invalidate();
+}
+function switchMode(next){
+ if(!model)return;
+ const photo=next==="photoMode",section=next==="sectionMode",inside=next==="inside";
+ if(photo&&!model.photos.length||inside&&!model.views?.length)return;
+ mode=next;
+ for(const control of $("modes").children) control.setAttribute("aria-pressed",control.id===mode);
+ $("section").hidden=!section;
+ $("views").hidden=section;
+ $("stamp").hidden=photo||inside;
+ $("tools").hidden=photo;
+ $("photo").hidden=!photo;
+ $("record").hidden=photo||inside;
+ canvas.hidden=photo;
+ const labels=photo?model.photos.map(v=>v[0]):inside?model.views.map(v=>v[0]):["轴测","正面","侧面","俯视"];
+ $("views").replaceChildren(...labels.map((name,i)=>{
+   const button=document.createElement("button");
+   button.textContent=name;
+   button.onclick=()=>position(i);
+   return button;
+ }));
+ if(section)newPlane();
+ position(0);
+ invalidate(true);
+}
+async function openPage(i){
+ const id=++version;
+ i=(i+models.length)%models.length;
+ const item=models[i];
+ $("fault").textContent="…";
+ const bytes=Uint8Array.from(atob(item.mesh),c=>c.charCodeAt(0));
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+ const words=new Uint16Array(await new Response(stream).arrayBuffer());
+ if(id!==version)return;
+ model=item;
+ pageNumber=i;
+ upload(words);
+ $("pick").selectedIndex=i;
+ $("pages").hidden=models.length<2;
+ const number=model.number;
+ $("index").textContent=!number&&models.length>1?String(i+1).padStart(2,"0")+" / "+String(models.length).padStart(2,"0"):"";
+ $("title").classList.toggle("number",!!number);
+ $("title").textContent=number||model.title;
+ $("size").textContent=model.shape.join(" × ");
+ $("n").textContent=model.blocks.toLocaleString("zh-CN")+" 方块";
+ $("inside").hidden=!model.views?.length;
+ $("photoMode").hidden=!model.photos.length;
+ const r=model.record;
+ $("record").textContent=r?r.terms.join(" × ")+(r.seed!=null?"　#"+r.seed:""):"";
+ $("fault").textContent="";
+ switchMode("orbit");
+}
+function problem(err){
+ $("fault").textContent=err.message||String(err);
+ console.error(err);
+}
+function go(i){location.hash=String((i+models.length)%models.length+1)}
+function readLink(){
+ const n=Number(location.hash.slice(1));
+ openPage(Number.isSafeInteger(n)&&n>=1&&n<=models.length?n-1:0).catch(problem);
+}
+function magnify(amount){
+ zoom=clamp(zoom*amount,mode==="inside" ? .55:.23,mode==="inside"?3.6:85);
+ invalidate();
+}
+function shift(right,up,forward){
+ const B=basis(yaw,pitch);
+ target=target.map((v,i)=>v+right*B[3*i]+up*B[3*i+1]-forward*B[3*i+2]);
+ invalidate();
+}
+let last=null;
+const pointers=new Map();
+function gesture(){
+ const pts=Array.from(pointers.values()),[a,b=a]=pts;
+ if(!a)return null;
+ return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,gap:Math.hypot(b.x-a.x,b.y-a.y)};
+}
+canvas.oncontextmenu=e=>e.preventDefault();
+canvas.onpointerdown=e=>{
+ if(!model)return;
+ canvas.focus({preventScroll:true});
+ canvas.setPointerCapture(e.pointerId);
+ pointers.set(e.pointerId,e);
+ last=gesture();
+};
+canvas.onlostpointercapture=e=>{pointers.delete(e.pointerId);last=gesture()};
+canvas.onpointermove=e=>{
+ if(!pointers.has(e.pointerId)||!last)return;
+ pointers.set(e.pointerId,e);
+ const now=gesture(),dx=now.x-last.x,dy=now.y-last.y;
+ if(pointers.size===2||e.buttons!==1||e.shiftKey){
+   const s=halfHeight*2/canvas.clientHeight;
+   shift(-dx*s,dy*s,0);
+   if(last.gap>0&&now.gap>0)magnify(now.gap/last.gap);
+ }else{
+   const speed=mode==="inside" ? .20/zoom:.34;
+   yaw-=dx*speed;
+   pitch=clamp(pitch+dy*speed,-89.999,89.999);
+   invalidate();
+ }
+ last=now;
+};
+canvas.addEventListener("wheel",e=>{
+ e.preventDefault();
+ if(!model)return;
+ if(mode==="inside"&&!e.ctrlKey)shift(0,0,-Math.sign(e.deltaY)*(e.shiftKey?5:.85));
+ else magnify(Math.exp(-clamp(e.deltaY,-180,180)*.0018));
+},{passive:false});
+const keys=new Set();
+let moving=false,when=0;
+function move(t){
+ if(!keys.size||!model||mode==="photoMode"){moving=false;return}
+ const dt=clamp((t-when)/1000,.001,.065);
+ when=t;
+ const d=dt*(keys.has("ShiftLeft")||keys.has("ShiftRight")?4:1)*(mode==="inside"?6:halfHeight*.65);
+ const axis=(a,b)=>Number(keys.has("Key"+a))-Number(keys.has("Key"+b));
+ shift(d*axis("D","A"),d*axis("E","Q"),d*axis("W","S"));
+ requestAnimationFrame(move);
+}
+window.addEventListener("keydown",e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey||/INPUT|SELECT/.test(e.target.tagName))return;
+ if(e.code==="KeyR"&&model)position(view);
+ if(!/^(Key[WASDQE]|Shift(Left|Right))$/.test(e.code))return;
+ keys.add(e.code);
+ if(!moving){when=performance.now();moving=true;requestAnimationFrame(move)}
+});
+window.addEventListener("keyup",e=>keys.delete(e.code));
+window.addEventListener("blur",()=>keys.clear());
+for(const m of $("modes").children)m.onclick=()=>switchMode(m.id);
+$("axis").onchange=newPlane;
+$("cut").oninput=clipPosition;
+$("reverse").onclick=()=>{
+ sign*=-1;
+ $("reverse").setAttribute("aria-pressed",sign<0);
+ invalidate(true);
+};
+$("home").onclick=()=>{if(model){position(view);if(mode==="sectionMode")newPlane()}};
+$("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+$("plus").onclick=()=>magnify(1.32);
+$("minus").onclick=()=>magnify(1/1.32);
+$("prev").onclick=()=>go(pageNumber-1);
+$("next").onclick=()=>go(pageNumber+1);
+$("pick").onchange=e=>go(e.target.selectedIndex);
+models.forEach(m=>$("pick").add(new Option(m.title)));
+if(source.repository.startsWith("https://github.com/")){
+ $("link").href=source.repository;
+ $("link").hidden=false;
+}
+new ResizeObserver(()=>invalidate()).observe($("screen"));
+canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();faceCount=0});
+canvas.addEventListener("webglcontextrestored",()=>{init();readLink()});
+try{init();window.addEventListener("hashchange",readLink);readLink()}catch(e){problem(e)}
+</script>
+</body>
+</html>
