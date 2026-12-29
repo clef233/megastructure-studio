@@ -2,17 +2,55 @@
 
 ## 抽签记录
 
-在仓库根目录运行。输出文件需使用新文件名，省略 `--out` 时直接打印结果。
+在仓库根目录运行。输出文件需使用新文件名，省略 `--out` 时直接打印结果。两种抽签均可不设筛选。`random` 直接对可用词条洗牌，`moe` 先从已有分类中选择候选池。
 
 ```sh
+python scripts/draw.py intro
+python scripts/draw.py list --groups
 python scripts/draw.py list 建筑与城市
 python scripts/draw.py mix 粗野主义 图形现实主义 --seed 42 --out mix.json
-python scripts/draw.py random --pin 砼核 --size 3 --count 2 --seed 87 --out batch.json
-python scripts/draw.py random --scope 建筑与城市 --avoid 未来主义
 python scripts/draw.py free --seed 19 --out free.json
+python scripts/draw.py random --pin 砼核 --size 3 --count 2 --seed 87 --out batch.json
+python scripts/draw.py random --scope 建筑与城市 --avoid 未来主义 --exclude-scope 城市想象
+python scripts/draw.py moe --route random --domains 3 --groups 5 --seed 42 --trace
+python scripts/draw.py moe --route semantic --query "海边的旧车站" --size 2
+python scripts/draw.py moe --route near --pin 砼核 --avoid 梦核 --jitter 0
+python scripts/draw.py moe --route far --exclude-scope 历史建筑 --history batch.json
+python scripts/draw.py moe --route manual --scope 东方艺术 --scope 几何与曲面
+python scripts/draw.py moe --route auto --size auto --count 8 --no-balance
 ```
 
-`--size` 包含固定词。除固定词外，同一批抽签不重复。限定多个范围会取并集。随机种子、候选词顺序和参数相同，抽签结果就相同。批次中的 `draws` 按顺序保存每项的词语和种子。`--text` 可在记录中保存委托原话，预览不读取这个字段。
+### 两种抽签共用的参数
+
+| 参数 | 作用 |
+| --- | --- |
+| `--size` | 每组总词数，含固定词，默认 2。选择 `auto` 时每组在固定词数量与 4 之间随机取值，没有固定词时允许空签 |
+| `--count` | 批次中的抽签次数。固定词之外的词在本批次中不重复 |
+| `--pin` | 每组都保留的词，也可使用词库外的词 |
+| `--scope` | 限定随机候选的领域或分组，多次指定取并集 |
+| `--avoid` | 排除一个词，也识别检索别名 |
+| `--exclude-scope` | 排除整个领域或分组。范围名称以 `list --groups` 输出为准 |
+| `--trace` | 在记录的 `routing` 中附上实际路由和候选数量。MoE 还会记录激活的领域、分组和是否发生扰动 |
+| `--seed` | 固定批次种子。复现整批需使用同一版本的脚本、词库、参数和输入记录 |
+
+固定词、限定范围和两种排除参数均可重复使用。先取限定范围，再减去排除项。固定词不受 `--scope` 限制，但与排除项冲突时会报错。范围不足时不会擅自恢复已排除的词。
+
+### MoE 路由
+
+`--route auto` 在 `random`、`near`、`far` 中随机选择。有匹配线索时，`semantic` 也会参与。`moe --route random` 随机激活分组，与 `random` 的全库等概率抽取不同。
+
+- `semantic` 使用 `--query`、固定词或 `--text` 匹配词条、别名和分类。先匹配完整名称，长词优先，再尝试相邻字符。未命中时回到随机分组。匹配在本地完成，不调用外部模型。`--query` 不写入输出，`--text` 会在 `request` 字段保留原话。
+- `near` 和 `far` 依据领域归属与分组内用字的重合度估算距离。可用 `--query` 或固定词提供起点。
+- `manual` 和 `agent` 均通过 `--scope` 传入已选范围。前者由用户点名，后者由智能体查阅分类后选择。两者都直接使用选中范围，不再随机扩展。
+- 其余路由可指定 `--domains` 和 `--groups` 控制激活规模。自动抽取默认最多 3 个领域、5 个分组。语义匹配或剩余范围较小时可能少于指定数量。
+- `--jitter` 控制替换一个次要分组的概率，默认 0.12，设为 0 即关闭。扰动不替换明确命中的语义分组，不跨越排除条件。
+- 默认按最近六次激活情况为分组降权。用 `--history 文件名` 显式提供历史抽签结果后，较少出现的词有更高的抽取机会，已出现的组合会尽量重抽。可按时间顺序传入多个文件。`--no-balance` 关闭均衡与历史重抽，批内去重仍有效。
+
+`draws` 保存每项的词和种子。Studio 只显示最终词条与种子，不展示路由、查询内容或委托原话。空签留白。
+
+### 首次介绍
+
+`intro` 随时显示简介。智能体第一次使用时运行 `intro --once`，在用户状态目录的 `megastructure-studio/introduced` 创建一个空文件。按顺序使用 `XDG_STATE_HOME`、`LOCALAPPDATA` 或 `~/.local/state`。标记只表示已经介绍过，不保存对话或抽签历史。无法写入时，由智能体在当前对话中避免重复介绍。
 
 ## 方块数据
 
